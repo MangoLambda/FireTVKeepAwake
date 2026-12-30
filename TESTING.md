@@ -1,0 +1,34 @@
+# Verification and hardware checklist
+
+## Local tests
+
+Run `./gradlew testReleaseUnitTest assembleRelease`. The JVM suite exercises ADB authentication and rejection with loopback fixtures, signed challenges, reconnect, error mapping, network bounds and deduplication, readback, backup and restoration, validation, shell quoting, activity guards and resource parity.
+
+Run the UI smoke test on a fresh Android emulator, in English or Canadian French, using the default emulator network. Install the release APK first. The test requires host Python 3, the Python cryptography package and Android SDK platform-tools. Close any other host service using loopback port 5555. Substitute your emulator serial.
+
+```sh
+python3 tests/emulator.py emulator-5582
+```
+
+The test server binds only to host loopback. The emulator reaches it through 10.0.2.2. The fixture simulates ADB messages, validates the Android Keystore signature, and holds fake settings in memory. It never forwards commands to a TV. The script drives the installed application with UI Automator, checks that preview leaves the settings unchanged, applies the two values, force-stops and reopens the app, reconnects and restores. Run on a disposable emulator with no prior app data. The fixture does not implement a real Fire OS authorization dialog, vendor power policies or the Silk browser.
+
+## Physical device checklist
+
+Record phone OS, TV model, firmware and observed behavior. These checks require hardware.
+
+- [ ] Discover a TV via Wi-Fi and Ethernet on the same router. Check a manual address when multicast is disabled. Verify that no authorization request appears until selection.
+- [ ] Reject the first request, retry, then approve it. Reconnect with the same key. Compare model, firmware and settings with the TV.
+- [ ] Save the preview and cancel once. Verify no setting changed. Apply only the two primary timeouts. Reconnect and verify again.
+- [ ] Launch Silk and open a saved local URL. Observe beyond the original idle interval with the phone disconnected. Repeat with debugging disabled and after restarting the TV.
+- [ ] Check a changed DHCP address and an address reassigned to a different TV. Verify that backups follow the original TV.
+- [ ] Test optional settings individually when available. Check actual behavior separately from readback.
+- [ ] Enable experimental continuous mode. Check notification, stop, temporary network loss, focus changes and manual standby. Confirm that it does not disturb normal use. Measure whether inactivity behavior actually changes.
+- [ ] Restore, including deletion of formerly absent values. Compare to the screenshot. Turn off debugging.
+- [ ] Verify both languages, large text, TalkBack, dark mode and GrapheneOS network permission behavior.
+
+## Version 1.0.0 results
+
+- Release compilation and release vital lint passed. All 15 JVM tests passed, with no skips.
+- The signed APK passed apksigner v2 and v3 verification and zipalign verification. It installed on an API 36 x86_64 Android emulator.
+- The first UI run was interrupted during manual entry. A fresh run in Canadian French passed the complete smoke test. The fixture verified both signatures, observed no writes before confirmation and confirmed the exact original map after restoration, including removal of the initially absent sleep timeout.
+- No physical TCL TV, GrapheneOS device, Amazon authorization prompt, actual Silk installation, LAN discovery on home hardware or prolonged idle behavior was tested. Continuous mode is experimental.
