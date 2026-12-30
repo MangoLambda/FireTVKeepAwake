@@ -7,7 +7,10 @@
     <string name="wrong">Could not verify this TV’s identity. Check the address and select it again from discovery.</string>
     <string name="disk">Backup failed. Free up space and try again.</string>
     <string name="keys">Android Keystore error. Unlock your phone or reset the ADB identity.</string>
-    <string name="protocol">Unexpected ADB reply. Check that this device supports legacy ADB on the selected port.</string>
+    <string name="protocol">Unexpected ADB reply. Copy the connection log below before reconnecting.</string>
+    <string name="copy_trace">Copy connection log</string>
+    <string name="view_trace">Show full log</string>
+    <string name="hide_trace">Hide log</string>
     <string name="silkerror">Silk did not open. Check installation, profile restrictions and the web address.</string>
     <string name="lost">Connection interrupted. Check the TV and reconnect to verify settings.</string>
     <string name="disconnected">Disconnected</string>

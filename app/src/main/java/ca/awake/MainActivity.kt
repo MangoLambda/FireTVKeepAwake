@@ -198,6 +198,7 @@ fun Home(m: Model) {
                     ) {
                         Text(stringResource(m.message), Modifier.fillMaxWidth().padding(16.dp))
                     }
+                if (m.failureTrace.isNotEmpty()) FailureTrace(m.failureTrace)
                 if (info == null) Picker(m) else key(info.id) { Dashboard(m, info) }
                 if (m.logs.isNotEmpty() || info != null) Diagnostics(m)
                 if (info != null)
@@ -517,6 +518,27 @@ fun PulseControls(m: Model) {
             )
                 permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             else m.pulse(minutes)
+        }
+    }
+}
+
+@Composable
+private fun FailureTrace(trace: String) {
+    val clipboard = LocalClipboardManager.current
+    var copied by remember(trace) { mutableStateOf(false) }
+    var expanded by remember(trace) { mutableStateOf(false) }
+    Panel {
+        Text(
+            if (expanded) trace else trace.trimEnd().lines().takeLast(2).joinToString("\n"),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 12.sp,
+        )
+        Action(if (copied) R.string.copied else R.string.copy_trace) {
+            clipboard.setText(AnnotatedString(trace))
+            copied = true
+        }
+        TextButton({ expanded = !expanded }) {
+            Text(stringResource(if (expanded) R.string.hide_trace else R.string.view_trace))
         }
     }
 }

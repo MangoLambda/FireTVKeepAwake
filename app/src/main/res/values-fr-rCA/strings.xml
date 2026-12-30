@@ -7,7 +7,10 @@
     <string name="wrong">Identité du téléviseur non confirmée. Vérifiez son adresse et relancez la recherche.</string>
     <string name="disk">Échec de la sauvegarde. Libérez de l’espace et réessayez.</string>
     <string name="keys">Erreur du magasin de clés Android. Déverrouillez le téléphone ou réinitialisez la clé ADB.</string>
-    <string name="protocol">Réponse ADB inattendue. Vérifiez que cet appareil accepte ADB classique sur ce port.</string>
+    <string name="protocol">Réponse ADB inattendue. Copiez le journal ci-dessous avant de vous reconnecter.</string>
+    <string name="copy_trace">Copier le journal de connexion</string>
+    <string name="view_trace">Afficher le journal complet</string>
+    <string name="hide_trace">Masquer le journal</string>
     <string name="silkerror">Silk ne s’est pas ouvert. Vérifiez l’installation, le profil et l’adresse Web.</string>
     <string name="lost">Connexion interrompue. Vérifiez le téléviseur et reconnectez-vous pour vérifier les paramètres.</string>
     <string name="disconnected">Déconnecté</string>

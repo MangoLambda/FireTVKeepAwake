@@ -38,3 +38,7 @@ Record phone OS, TV model, firmware and observed behavior. These checks require 
 The original client failed on the second model read in three consecutive runs against an API 36 emulator’s real adbd over TCP. The trace showed a duplicate CLSE for the finished stream after the client acknowledged the final WRTE. The previous fixture waited for that acknowledgement before closing and missed this ordering.
 
 The new sequentialShellReplies test reproduced the error on 1.0.0. On the updated client all 17 JVM tests passed, including rejection of a close from a different peer. A host harness using the release client completed 25 consecutive model reads on the same connection to the emulator daemon, then 25 on the authenticated Python fixture with duplicate closes. The daemon test used a disposable emulator without an authorization prompt. The full APK UI flow was last exercised on 1.0.0. Physical Fire TV behavior remains unverified.
+
+## Version 1.0.2 connection diagnostics
+
+All 20 JVM tests passed. Loopback tests exercised a wrong peer ID and a zero checksum during authentication and checked for the expected failure reasons. They also checked exclusion of test payloads, a private URL, an address and exception text. A bounded-buffer test verified that the first events and terminal failure survive truncation. The new clipboard UI and a physical TV have not been exercised.

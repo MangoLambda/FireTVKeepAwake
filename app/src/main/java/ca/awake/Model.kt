@@ -43,6 +43,9 @@ class Model(val app: Application) : AndroidViewModel(app) {
     var values by mutableStateOf(mapOf<Option, String>())
     var original by mutableStateOf(mapOf<Option, String>())
     var results by mutableStateOf(mapOf<Option, Boolean>())
+    var failureTrace by mutableStateOf("")
+        private set
+
     var logs by mutableStateOf(listOf<String>())
     var url by mutableStateOf("")
     var auto by mutableStateOf(false)
@@ -134,6 +137,9 @@ class Model(val app: Application) : AndroidViewModel(app) {
                     action()
                 } catch (e: Exception) {
                     if (!isActive) return@launch
+                    client?.let {
+                        failureTrace = it.trace.failure(e, android.os.Build.VERSION.SDK_INT)
+                    }
                     log(e.javaClass.simpleName)
                     message = errorMessage(e)
                     if (e !is SilkError && e !is BackupError && e !is StalePreview) close()
@@ -154,6 +160,7 @@ class Model(val app: Application) : AndroidViewModel(app) {
         task(R.string.connecting) {
             stopSearch()
             device = d
+            failureTrace = ""
             logs = emptyList()
             results = emptyMap()
             val lan = app.lan()
@@ -254,5 +261,6 @@ class Model(val app: Application) : AndroidViewModel(app) {
             for (o in Option.entries) appendLine("${o.key}  ${original[o] ?: "—"} → ${values[o]}")
         }
         logs.forEach { appendLine(it) }
+        if (failureTrace.isNotEmpty()) append(failureTrace)
     }
 }

@@ -39,10 +39,10 @@ fun signToken(key: PrivateKey, token: ByteArray): ByteArray {
 
 class Rejected : IOException()
 
-class ProtocolError : IOException()
+class ProtocolError(val reason: String) : IOException(reason)
 
-private fun checkFrame(ok: Boolean) {
-    if (!ok) throw ProtocolError()
+private fun checkFrame(ok: Boolean, reason: String) {
+    if (!ok) throw ProtocolError(reason)
 }
 
 internal data class Frame(val type: String, val a: Int, val b: Int, val bytes: ByteArray)
@@ -63,7 +63,7 @@ internal fun OutputStream.frame(type: String, a: Int, b: Int, data: ByteArray = 
     flush()
 }
 
-internal fun DataInputStream.receive(): Frame {
+internal fun DataInputStream.receive(trace: AdbTrace? = null): Frame {
     val raw = ByteArray(24).also(::readFully)
     val head = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
     val command = head.int
@@ -71,10 +71,18 @@ internal fun DataInputStream.receive(): Frame {
     val b = head.int
     val size = head.int
     val checksum = head.int
-    checkFrame(size in 0..4096 && head.int == command.inv())
+    val type = String(raw, 0, 4, Charsets.US_ASCII)
+    checkFrame(head.int == command.inv(), "BAD_MAGIC")
+    if (type in setOf("CNXN", "AUTH", "STLS", "OPEN", "OKAY", "WRTE", "CLSE", "SYNC")) {
+        trace?.event("RX $type a=$a b=$b len=$size")
+    } else trace?.event("RX unknown frame")
+    checkFrame(size in 0..4096, "BAD_LENGTH max=4096")
     val data = ByteArray(size).also(::readFully)
-    checkFrame(data.sumBytes() == checksum)
-    return Frame(String(raw, 0, 4, Charsets.US_ASCII), a, b, data)
+    checkFrame(
+        data.sumBytes() == checksum,
+        if (checksum == 0) "CHECKSUM_ZERO" else "CHECKSUM_MISMATCH",
+    )
+    return Frame(type, a, b, data)
 }
 
 fun interface Shell {
@@ -82,6 +90,13 @@ fun interface Shell {
 }
 
 class Adb(private val socket: Socket) : Shell, Closeable {
+    internal val trace = AdbTrace()
+
+    private fun send(type: String, a: Int, b: Int, data: ByteArray = byteArrayOf()) {
+        trace.event("TX $type a=$a b=$b len=${data.size}")
+        out.frame(type, a, b, data)
+    }
+
     private val input by lazy { DataInputStream(socket.getInputStream().buffered()) }
     private val out by lazy { socket.getOutputStream().buffered() }
     private var stream = 0
@@ -90,36 +105,43 @@ class Adb(private val socket: Socket) : Shell, Closeable {
     override fun close() = socket.close()
 
     fun connect(address: InetSocketAddress, key: KeyPair, waiting: () -> Unit) {
+        trace.event("TCP connect port=${address.port}")
         socket.connect(address, 3500)
+        trace.event("TCP connected")
         socket.tcpNoDelay = true
         socket.soTimeout = 7000
-        out.frame("CNXN", 0x1000000, 4096, "host::\u0000".toByteArray())
+        send("CNXN", 0x1000000, 4096, "host::\u0000".toByteArray())
         var attempts = 0
         while (true) {
             val packet =
                 try {
-                    input.receive()
+                    input.receive(trace)
                 } catch (e: EOFException) {
                     if (attempts == 2) throw Rejected() else throw e
                 }
             when (packet.type) {
                 "CNXN" -> {
+                    trace.event("ADB connected authRounds=$attempts")
                     socket.soTimeout = 8000
                     return
                 }
                 "AUTH" -> {
-                    checkFrame(packet.a == 1 && packet.bytes.size == 20)
+                    checkFrame(
+                        packet.a == 1 && packet.bytes.size == 20,
+                        "BAD_AUTH expected=token/20",
+                    )
                     when (attempts++) {
-                        0 -> out.frame("AUTH", 2, 0, signToken(key.private, packet.bytes))
+                        0 -> send("AUTH", 2, 0, signToken(key.private, packet.bytes))
                         1 -> {
+                            trace.event("Awaiting TV approval")
                             waiting()
                             socket.soTimeout = 75000
-                            out.frame("AUTH", 3, 0, publicBlob(key.public as RSAPublicKey))
+                            send("AUTH", 3, 0, publicBlob(key.public as RSAPublicKey))
                         }
                         else -> throw Rejected()
                     }
                 }
-                else -> throw ProtocolError()
+                else -> throw ProtocolError("HANDSHAKE expected=AUTH/CNXN")
             }
         }
     }
@@ -130,13 +152,14 @@ class Adb(private val socket: Socket) : Shell, Closeable {
         val request = "shell:$command\u0000".toByteArray()
         require(request.size <= 4096)
         val id = ++stream
-        out.frame("OPEN", id, 0, request)
+        trace.event("stream=$id op=${trace.operation(command)}")
+        send("OPEN", id, 0, request)
         val result = ByteArrayOutputStream()
         var peer = 0
         val start = System.nanoTime()
         while (true) {
             if (System.nanoTime() - start > 15_000_000_000L) throw SocketTimeoutException()
-            val p = input.receive()
+            val p = input.receive(trace)
             // adbd can close after its last WRTE, before our OKAY reaches it. In that
             // case it replies to the late OKAY with another CLSE for the retired stream.
             if (
@@ -146,27 +169,30 @@ class Adb(private val socket: Socket) : Shell, Closeable {
                     p.b == id - 1 &&
                     p.a == lastClosedPeer
             ) {
+                trace.event("Ignored duplicate CLSE")
                 lastClosedPeer = 0
                 continue
             }
-            checkFrame(p.b == id && (peer == 0 || p.a == peer))
+            checkFrame(p.b == id, "WRONG_STREAM expectedB=$id peer=$peer lastPeer=$lastClosedPeer")
+            checkFrame(peer == 0 || p.a == peer, "WRONG_PEER expectedA=$peer stream=$id")
             when (p.type) {
                 "OKAY" -> {
-                    checkFrame(peer == 0 && p.a != 0)
+                    checkFrame(peer == 0 && p.a != 0, "BAD_OKAY peer=$peer")
                     peer = p.a
                 }
                 "WRTE" -> {
-                    checkFrame(peer != 0 && result.size() + p.bytes.size <= 262144)
+                    checkFrame(peer != 0, "WRITE_BEFORE_OKAY")
+                    checkFrame(result.size() + p.bytes.size <= 262144, "OUTPUT_LIMIT")
                     result.write(p.bytes)
-                    out.frame("OKAY", id, peer)
+                    send("OKAY", id, peer)
                 }
                 "CLSE" -> {
-                    checkFrame(peer != 0)
+                    checkFrame(peer != 0, "OPEN_REFUSED closeBeforeOkay")
                     lastClosedPeer = peer
-                    out.frame("CLSE", id, peer)
+                    send("CLSE", id, peer)
                     return result.toString("UTF-8").trim()
                 }
-                else -> throw ProtocolError()
+                else -> throw ProtocolError("SHELL expected=OKAY/WRTE/CLSE")
             }
         }
     }

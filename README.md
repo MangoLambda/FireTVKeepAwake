@@ -2,7 +2,7 @@
 
 A local Android remote for reviewing, changing and restoring TV inactivity settings and opening Amazon Silk. English and Canadian French. For Android 8.0 or newer, including phones without Google Play Services.
 
-[Download the signed APK](https://github.com/MangoLambda/FireTVKeepAwake/releases/latest/download/FireTVKeepAwake-1.0.1.apk) · [Release files and checksum](https://github.com/MangoLambda/FireTVKeepAwake/releases/latest) · [Test plan](TESTING.md)
+[Download the signed APK](https://github.com/MangoLambda/FireTVKeepAwake/releases/latest/download/FireTVKeepAwake-1.0.2.apk) · [Release files and checksum](https://github.com/MangoLambda/FireTVKeepAwake/releases/latest) · [Test plan](TESTING.md)
 
 <img src="docs/discovery-fr.png" width="240" alt="Discovery in Canadian French"> <img src="docs/review-fr.png" width="240" alt="Read-only preview with simulated values">
 
@@ -17,6 +17,12 @@ A local Android remote for reviewing, changing and restoring TV inactivity setti
 5. Accept the debugging request on your TV only when you initiated it. Choosing always allow lets this installation reconnect. If a saved address changes, select the new discovery result or enter it manually. The app matches the authorized device to its saved identity. You can rename it under Advanced.
 
 Only directly connected IPv4 subnets on the default Wi-Fi or Ethernet network are supported. On a larger subnet, the optional address check covers nearby hosts in the phone’s /24. Try manual entry for other hosts on the same subnet. Guest networks, VPNs and client isolation can block connections. A port being open does not establish device type. Legacy TCP ADB differs from pairing-code wireless debugging.
+
+## Diagnosing a failed ADB connection
+
+Tap **Copy connection log** directly under the error before you reconnect. **Show full log** lets you review it first. A new connection clears the previous attempt. No need to apply settings, reset the key or uninstall.
+
+This in-memory trace records elapsed milliseconds, app and Android API versions, TCP port, ADB packet types, numeric header arguments, byte counts, operation categories and the failed check. TX means sent by the phone and RX means received. For a shell reply, a is the daemon’s stream ID and b is the phone’s. Longer traces keep the opening handshake and the latest events. The connection log excludes raw commands, payloads, device identifiers, URLs, IP addresses and key material. It is separate from the broader Diagnostics report. Nothing is uploaded automatically.
 
 ## Before making changes
 

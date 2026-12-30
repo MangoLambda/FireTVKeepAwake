@@ -277,6 +277,65 @@ class Contracts {
     }
 
     @Test
+    fun traceExplainsWrongPeerWithoutExposingPayloads() {
+        server({ input, out ->
+            out.frame("AUTH", 1, 0, "SensitiveToken123456".toByteArray())
+            assertEquals(2, input.receive().a)
+            out.frame("CNXN", 0x1000000, 4096, "secret-tv-banner".toByteArray())
+            val id = input.receive().a
+            out.frame("OKAY", 41, id)
+            out.frame("WRTE", 41, id, "secret output".toByteArray())
+            assertEquals("OKAY", input.receive().type)
+            out.frame("CLSE", 0, id)
+        }) { adb, address ->
+            adb.connect(address, key) {}
+            val problem =
+                assertThrows(ProtocolError::class.java) {
+                    adb.run("am start -d https://private.example/?secret=123")
+                }
+            val report = adb.trace.failure(problem, 36)
+            assertTrue(report.contains("TX AUTH a=2 b=0 len=256"))
+            assertTrue(report.contains("stream=1 op=launch"))
+            assertTrue(report.contains("RX CLSE a=0 b=1 len=0"))
+            assertTrue(report.contains("FAIL WRONG_PEER expectedA=41 stream=1"))
+            for (value in listOf("SensitiveToken", "secret", "example", "am start", "127.0.0.1")) {
+                assertFalse(report.contains(value))
+            }
+        }
+    }
+
+    @Test
+    fun traceExplainsInvalidHandshakeChecksum() {
+        server({ _, out ->
+            val packet =
+                ByteArrayOutputStream()
+                    .apply { frame("AUTH", 1, 0, ByteArray(20) { 1 }) }
+                    .toByteArray()
+            packet[16] = 0
+            out.write(packet)
+        }) { adb, address ->
+            val problem = assertThrows(ProtocolError::class.java) { adb.connect(address, key) {} }
+            val report = adb.trace.failure(problem, 36)
+            assertTrue(report.contains("RX AUTH a=1 b=0 len=20"))
+            assertTrue(report.contains("FAIL CHECKSUM_ZERO"))
+        }
+    }
+
+    @Test
+    fun boundedTraceKeepsHandshakeAndFailure() {
+        val trace = AdbTrace()
+        trace.event("connection-start")
+        repeat(500) { trace.event("frame=$it") }
+        val report = trace.failure(SocketTimeoutException("private-address"), 35)
+        assertTrue(report.contains("connection-start"))
+        assertTrue(report.contains("events omitted"))
+        assertTrue(report.contains("frame=499"))
+        assertTrue(report.contains("FAIL SocketTimeoutException"))
+        assertFalse(report.contains("private-address"))
+        assertTrue(report.lines().size <= 100)
+    }
+
+    @Test
     fun rejection() {
         server({ input, out ->
             repeat(2) {
