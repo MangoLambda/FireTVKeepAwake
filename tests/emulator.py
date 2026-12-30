@@ -30,7 +30,9 @@ def respond(command):
         "getprop ro.product.manufacturer": "Test",
         "getprop ro.build.version.release": "11",
         "getprop ro.build.display.id": "DEMO",
-        "pm list packages com.amazon": "package:com.amazon.cloud9",
+        "pm list packages com.amazon": (
+            "package:com.amazon.fixture\n" * 274 + "package:com.amazon.cloud9"
+        ),
     }
     if command in meta:
         return meta[command]
@@ -80,12 +82,16 @@ class Fixture(socketserver.StreamRequestHandler):
             stream, data = self.receive(b"OPEN")
             self.send(b"OKAY", 9, stream)
             reply = respond(data[6:-1].decode())
-            self.send(b"WRTE", 9, stream, (reply+"\r\n").encode())
-            # adbd can close before the final WRTE acknowledgement arrives.
-            self.send(b"CLSE", 9, stream)
-            self.receive(b"OKAY")
+            body = (reply + "\r\n").encode()
+            chunks = range(0, len(body), 4096)
+            for offset in chunks:
+                self.send(b"WRTE", 9, stream, body[offset:offset + 4096])
+                self.receive(b"OKAY")
             self.send(b"CLSE", 9, stream)
             self.receive(b"CLSE")
+            # Reproduce the Fire TV trace, including two closes after the package list.
+            for _ in chunks:
+                self.send(b"CLSE", 9, stream)
 
 
 def shell(*args):

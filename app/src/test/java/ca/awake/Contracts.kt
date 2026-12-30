@@ -260,6 +260,44 @@ class Contracts {
     }
 
     @Test
+    fun repeatedClosesAfterMultiPacketPackageList() {
+        // Replay the Fire TV stream IDs and payload lengths with synthetic data.
+        val commands = listOf(
+            "settings get secure android_id",
+            "getprop ro.serialno",
+            "getprop ro.product.model",
+            "pm list packages com.amazon",
+            "getprop ro.product.model",
+        )
+        val sizes = listOf(listOf(17), listOf(17), listOf(11), listOf(4096, 3339), listOf(11))
+        server({ input, out ->
+            out.frame("CNXN", 0x1000001, 4096)
+            for ((index, parts) in sizes.withIndex()) {
+                val id = index + 1
+                val peer = 53 + index
+                val open = input.receive()
+                assertEquals("OPEN", open.type)
+                assertEquals(id, open.a)
+                if (id > 1) {
+                    repeat(sizes[index - 1].size) { out.frame("CLSE", peer - 1, id - 1) }
+                }
+                out.frame("OKAY", peer, id)
+                for (size in parts) {
+                    out.frame("WRTE", peer, id, ByteArray(size) { ('A' + index).code.toByte() })
+                    assertEquals("OKAY", input.receive().type)
+                }
+                out.frame("CLSE", peer, id)
+                assertEquals("CLSE", input.receive().type)
+            }
+        }) { adb, address ->
+            adb.connect(address, key) {}
+            for ((index, command) in commands.withIndex()) {
+                assertEquals(('A' + index).toString().repeat(sizes[index].sum()), adb.run(command))
+            }
+        }
+    }
+
+    @Test
     fun unrelatedStreamIsStillRejected() {
         server({ input, out ->
             out.frame("CNXN", 0x1000000, 4096)

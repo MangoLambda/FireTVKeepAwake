@@ -2,7 +2,7 @@
 
 A local Android remote for reviewing, changing and restoring TV inactivity settings and opening Amazon Silk. English and Canadian French. For Android 8.0 or newer, including phones without Google Play Services.
 
-[Download the signed APK](https://github.com/MangoLambda/FireTVKeepAwake/releases/latest/download/FireTVKeepAwake-1.0.2.apk) · [Release files and checksum](https://github.com/MangoLambda/FireTVKeepAwake/releases/latest) · [Test plan](TESTING.md)
+[Download the signed APK](https://github.com/MangoLambda/FireTVKeepAwake/releases/latest/download/FireTVKeepAwake-1.0.3.apk) · [Release files and checksum](https://github.com/MangoLambda/FireTVKeepAwake/releases/latest) · [Test plan](TESTING.md)
 
 <img src="docs/discovery-fr.png" width="240" alt="Discovery in Canadian French"> <img src="docs/review-fr.png" width="240" alt="Read-only preview with simulated values">
 

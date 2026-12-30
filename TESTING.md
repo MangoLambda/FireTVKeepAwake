@@ -42,3 +42,9 @@ The new sequentialShellReplies test reproduced the error on 1.0.0. On the update
 ## Version 1.0.2 connection diagnostics
 
 All 20 JVM tests passed. Loopback tests exercised a wrong peer ID and a zero checksum during authentication and checked for the expected failure reasons. They also checked exclusion of test payloads, a private URL, an address and exception text. A bounded-buffer test verified that the first events and terminal failure survive truncation. The new clipboard UI and a physical TV have not been exercised.
+
+## Version 1.0.3 repeated close regression
+
+The new test replays five streams with synthetic data, including the 4,096 and 3,339 byte package list chunks and two late close messages for the same stream. It reproduced `WRONG_STREAM expectedB=5 peer=0 lastPeer=0` on 1.0.2. All 21 JVM tests passed with the fix, including the check that a mismatched peer still fails.
+
+A host harness using the release client and the authenticated Python fixture also read device information, detected Silk and read all four settings on both the first connection and a reconnect. No settings changed. The test did not exercise the physical TV or the APK UI.

@@ -160,8 +160,8 @@ class Adb(private val socket: Socket) : Shell, Closeable {
         while (true) {
             if (System.nanoTime() - start > 15_000_000_000L) throw SocketTimeoutException()
             val p = input.receive(trace)
-            // adbd can close after its last WRTE, before our OKAY reaches it. In that
-            // case it replies to the late OKAY with another CLSE for the retired stream.
+            // Fire TV can repeat CLSE for multiple late WRTE acknowledgements.
+            // Keep the retired pair until the current stream closes and replaces it.
             if (
                 p.type == "CLSE" &&
                     p.bytes.isEmpty() &&
@@ -170,7 +170,6 @@ class Adb(private val socket: Socket) : Shell, Closeable {
                     p.a == lastClosedPeer
             ) {
                 trace.event("Ignored duplicate CLSE")
-                lastClosedPeer = 0
                 continue
             }
             checkFrame(p.b == id, "WRONG_STREAM expectedB=$id peer=$peer lastPeer=$lastClosedPeer")
