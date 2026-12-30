@@ -85,6 +85,7 @@ class Adb(private val socket: Socket) : Shell, Closeable {
     private val input by lazy { DataInputStream(socket.getInputStream().buffered()) }
     private val out by lazy { socket.getOutputStream().buffered() }
     private var stream = 0
+    private var lastClosedPeer = 0
 
     override fun close() = socket.close()
 
@@ -136,6 +137,18 @@ class Adb(private val socket: Socket) : Shell, Closeable {
         while (true) {
             if (System.nanoTime() - start > 15_000_000_000L) throw SocketTimeoutException()
             val p = input.receive()
+            // adbd can close after its last WRTE, before our OKAY reaches it. In that
+            // case it replies to the late OKAY with another CLSE for the retired stream.
+            if (
+                p.type == "CLSE" &&
+                    p.bytes.isEmpty() &&
+                    lastClosedPeer != 0 &&
+                    p.b == id - 1 &&
+                    p.a == lastClosedPeer
+            ) {
+                lastClosedPeer = 0
+                continue
+            }
             checkFrame(p.b == id && (peer == 0 || p.a == peer))
             when (p.type) {
                 "OKAY" -> {
@@ -149,6 +162,7 @@ class Adb(private val socket: Socket) : Shell, Closeable {
                 }
                 "CLSE" -> {
                     checkFrame(peer != 0)
+                    lastClosedPeer = peer
                     out.frame("CLSE", id, peer)
                     return result.toString("UTF-8").trim()
                 }

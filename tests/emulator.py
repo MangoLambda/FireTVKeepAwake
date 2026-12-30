@@ -81,6 +81,8 @@ class Fixture(socketserver.StreamRequestHandler):
             self.send(b"OKAY", 9, stream)
             reply = respond(data[6:-1].decode())
             self.send(b"WRTE", 9, stream, (reply+"\r\n").encode())
+            # adbd can close before the final WRTE acknowledgement arrives.
+            self.send(b"CLSE", 9, stream)
             self.receive(b"OKAY")
             self.send(b"CLSE", 9, stream)
             self.receive(b"CLSE")

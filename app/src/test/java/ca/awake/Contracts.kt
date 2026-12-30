@@ -240,6 +240,43 @@ class Contracts {
     }
 
     @Test
+    fun sequentialShellReplies() {
+        server({ input, out ->
+            out.frame("CNXN", 0x1000000, 4096)
+            repeat(2) { i ->
+                val open = input.receive()
+                val peer = 50 + i
+                out.frame("OKAY", peer, open.a)
+                out.frame("WRTE", peer, open.a, "TCL\n".toByteArray())
+                out.frame("CLSE", peer, open.a)
+                assertEquals("OKAY", input.receive().type)
+                if (i == 0) out.frame("CLSE", peer, open.a)
+                assertEquals("CLSE", input.receive().type)
+            }
+        }) { adb, address ->
+            adb.connect(address, key) {}
+            repeat(2) { assertEquals("TCL", adb.run("getprop ro.product.model")) }
+        }
+    }
+
+    @Test
+    fun unrelatedStreamIsStillRejected() {
+        server({ input, out ->
+            out.frame("CNXN", 0x1000000, 4096)
+            val first = input.receive().a
+            out.frame("OKAY", 51, first)
+            out.frame("CLSE", 51, first)
+            assertEquals("CLSE", input.receive().type)
+            assertEquals("OPEN", input.receive().type)
+            out.frame("CLSE", 52, first)
+        }) { adb, address ->
+            adb.connect(address, key) {}
+            adb.run("getprop ro.product.model")
+            assertThrows(ProtocolError::class.java) { adb.run("getprop ro.product.model") }
+        }
+    }
+
+    @Test
     fun rejection() {
         server({ input, out ->
             repeat(2) {

@@ -32,3 +32,9 @@ Record phone OS, TV model, firmware and observed behavior. These checks require 
 - The signed APK passed apksigner v2 and v3 verification and zipalign verification. It installed on an API 36 x86_64 Android emulator.
 - The first UI run was interrupted during manual entry. A fresh run in Canadian French passed the complete smoke test. The fixture verified both signatures, observed no writes before confirmation and confirmed the exact original map after restoration, including removal of the initially absent sleep timeout.
 - No physical TCL TV, GrapheneOS device, Amazon authorization prompt, actual Silk installation, LAN discovery on home hardware or prolonged idle behavior was tested. Continuous mode is experimental.
+
+## Version 1.0.1 connection regression
+
+The original client failed on the second model read in three consecutive runs against an API 36 emulator’s real adbd over TCP. The trace showed a duplicate CLSE for the finished stream after the client acknowledged the final WRTE. The previous fixture waited for that acknowledgement before closing and missed this ordering.
+
+The new sequentialShellReplies test reproduced the error on 1.0.0. On the updated client all 17 JVM tests passed, including rejection of a close from a different peer. A host harness using the release client completed 25 consecutive model reads on the same connection to the emulator daemon, then 25 on the authenticated Python fixture with duplicate closes. The daemon test used a disposable emulator without an authorization prompt. The full APK UI flow was last exercised on 1.0.0. Physical Fire TV behavior remains unverified.
