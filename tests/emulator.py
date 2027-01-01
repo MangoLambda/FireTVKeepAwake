@@ -148,6 +148,7 @@ if __name__ == "__main__":
         view("Continue")
         view("Timeouts configured", click=False)
         assert values["secure sleep_timeout"] == "0"
+        assert values["secure screensaver_enabled"] == "0"
         assert values["system screen_off_timeout"] == "2147460000"
         shell("am force-stop ca.awake.firetv")
         launch()

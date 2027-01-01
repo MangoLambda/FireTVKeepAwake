@@ -1,6 +1,7 @@
 package ca.awake
 
 import android.Manifest
+import kotlinx.coroutines.*
 import android.content.pm.PackageManager
 import android.os.*
 import androidx.activity.ComponentActivity
@@ -330,7 +331,8 @@ fun display(o: Option, v: String): String =
 
 @Composable
 fun Dashboard(m: Model, data: Info) {
-    var extra by rememberSaveable { mutableStateOf(listOf<Option>()) }
+    val enabled = enabledIdleFeatures(m.values)
+    var extra by rememberSaveable(data.id, enabled) { mutableStateOf(enabled) }
     var review by remember { mutableStateOf(false) }
     var restore by remember { mutableStateOf(false) }
     val configured = Option.entries.filterNot { it.optional }.all { m.values[it] == it.target }
@@ -370,6 +372,7 @@ fun Dashboard(m: Model, data: Info) {
             }
         }
     }
+    BridgePanel(m)
     Panel {
         Heading(stringResource(R.string.settings))
         for ((o, v) in m.values) {
@@ -492,10 +495,11 @@ fun Dashboard(m: Model, data: Info) {
 
 @Composable
 fun PulseControls(m: Model) {
-    var minutes by rememberSaveable { mutableIntStateOf(5) }
+    var minutes by rememberSaveable { mutableIntStateOf(1) }
+    var recover by rememberSaveable(m.device.id) { mutableStateOf(true) }
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            if (it) m.pulse(minutes) else m.message = R.string.notify
+            if (it) m.pulse(minutes, recover) else m.message = R.string.notify
         }
     Hint(stringResource(R.string.experiment))
     val status = Pulse.status.value
@@ -510,6 +514,10 @@ fun PulseControls(m: Model) {
                 { Text("$n min") },
             )
         }
+        if (!m.info?.silk.isNullOrEmpty()) {
+            Toggle(R.string.recover, recover) { recover = it }
+            if (recover) Hint(stringResource(R.string.recover_hint))
+        }
         Action(R.string.start) {
             if (
                 Build.VERSION.SDK_INT >= 33 &&
@@ -517,7 +525,7 @@ fun PulseControls(m: Model) {
                         PackageManager.PERMISSION_GRANTED
             )
                 permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            else m.pulse(minutes)
+            else m.pulse(minutes, recover)
         }
     }
 }
@@ -566,4 +574,47 @@ fun Diagnostics(m: Model) {
             Text(stringResource(R.string.copy))
         }
     }
+}
+
+@Composable
+private fun BridgePanel(m: Model) {
+    val status = Bridge.status.intValue
+    val error = Bridge.error.intValue
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (it) m.startBridge() else Bridge.error.intValue = R.string.bridge_permission
+    }
+    if (status != 0) {
+        Panel {
+            Heading(stringResource(R.string.bridge))
+            Hint(m.device.endpoint)
+            Text(stringResource(status))
+            Action(R.string.bridge_stop, click = m::stopBridge)
+        }
+        return
+    }
+    Expand(R.string.bridge) {
+        Hint(stringResource(R.string.bridge_warning, m.device.endpoint))
+        val clipboard = LocalClipboardManager.current
+        val scope = rememberCoroutineScope()
+        var copied by remember { mutableStateOf(false) }
+        TextButton({
+            scope.launch {
+                val key = withContext(Dispatchers.IO) {
+                    runCatching { BridgeKey.load().publicLine() }.getOrNull()
+                }
+                if (key == null) Bridge.error.intValue = R.string.keys
+                else {
+                    clipboard.setText(AnnotatedString(key))
+                    copied = true
+                }
+            }
+        }) { Text(stringResource(if (copied) R.string.bridge_copied else R.string.bridge_copy)) }
+        Action(R.string.bridge_start) {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                m.app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else m.startBridge()
+        }
+    }
+    if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
 }

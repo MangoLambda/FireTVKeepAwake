@@ -1,0 +1,16 @@
+<resources>
+    <string name="name">Silk Display</string>
+    <string name="intro">Keeps Silk awake and reopens it after 10 seconds on Home. Starts again after a reboot. To stop, open Silk Display from your apps.</string>
+    <string name="page">Page to reopen (optional)</string>
+    <string name="start">Start display</string>
+    <string name="stop">Stop display</string>
+    <string name="running">Display enabled</string>
+    <string name="stopped">Display off</string>
+    <string name="failed">Could not keep Silk open. Check permissions and launch Silk manually before retrying.</string>
+    <string name="invalid">Enter an HTTP or HTTPS address, or leave the page blank.</string>
+    <string name="missing">Open Amazon Silk once to finish setup, then return here.</string>
+    <string name="permissions">Allow usage access to detect Silk and Home, and display over other apps for a small keep-awake dot. No data leaves this app except the URL sent to Silk.</string>
+    <string name="usage">Allow usage access</string>
+    <string name="overlay">Allow display over other apps</string>
+    <string name="manual">This TV has no permission screen. Use the one-time ADB setup in the installation guide.</string>
+</resources>

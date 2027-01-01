@@ -14,6 +14,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <service android:name=".Bridge" android:exported="false" android:foregroundServiceType="connectedDevice"/>
         <service android:name=".Pulse" android:exported="false" android:foregroundServiceType="connectedDevice"/>
     </application>
 </manifest>

@@ -1,0 +1,16 @@
+<resources>
+    <string name="name">Affichage Silk</string>
+    <string name="intro">Garde Silk actif et le rouvre après 10 secondes à l’accueil. Redémarre avec le téléviseur. Pour arrêter, ouvrez Affichage Silk dans vos applications.</string>
+    <string name="page">Page à rouvrir (facultatif)</string>
+    <string name="start">Démarrer l’affichage</string>
+    <string name="stop">Arrêter l’affichage</string>
+    <string name="running">Affichage activé</string>
+    <string name="stopped">Affichage désactivé</string>
+    <string name="failed">Impossible de maintenir Silk actif. Vérifiez les autorisations et lancez Silk manuellement avant de réessayer.</string>
+    <string name="invalid">Entrez une adresse HTTP ou HTTPS, ou laissez le champ vide.</string>
+    <string name="missing">Ouvrez Amazon Silk une fois pour terminer la configuration, puis revenez ici.</string>
+    <string name="permissions">Autorisez l’accès aux données d’utilisation pour détecter Silk et l’accueil, puis la superposition pour afficher un petit point qui empêche la veille. Seule l’adresse est transmise à Silk.</string>
+    <string name="usage">Autoriser l’accès aux données d’utilisation</string>
+    <string name="overlay">Autoriser la superposition</string>
+    <string name="manual">Ce téléviseur ne propose pas cet écran. Suivez les étapes ADB du guide d’installation.</string>
+</resources>

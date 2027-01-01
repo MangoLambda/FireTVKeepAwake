@@ -26,6 +26,9 @@ class Contracts {
                 records[id] = values.toMap()
             }
         }
+    private var afterResolve: () -> Unit = {}
+    private var power = "Awake"
+    private var foreground = "com.amazon.cloud9/.Main"
     private val tv =
         Television(
             Shell { cmd ->
@@ -47,7 +50,10 @@ class Contracts {
                         settings.remove(cmd.removePrefix("settings delete "))
                         "Deleted 1 rows"
                     }
-                    cmd.startsWith("cmd package") -> "com.amazon.cloud9/.Main"
+                    cmd == "dumpsys power | grep mWakefulness=" -> "mWakefulness=$power"
+                    cmd == "dumpsys window | grep mCurrentFocus" -> "mCurrentFocus=Window{a u0 $foreground}"
+                    cmd == "input keyevent 0" -> ""
+                    cmd.startsWith("cmd package") -> "com.amazon.cloud9/.Main".also { afterResolve() }
                     cmd.startsWith("am start") -> "Status: ok"
                     else -> error(cmd)
                 }
@@ -66,6 +72,22 @@ class Contracts {
         tv.configure(id, restore = true)
         assertEquals(before, settings)
         assertTrue(history.originals(id).isEmpty())
+    }
+
+    @Test
+    fun previewSelectsOnlyEnabledIdleFeaturesAndRestoresThem() {
+        assertEquals(listOf(Option.Saver), enabledIdleFeatures(tv.readAll()))
+        settings[Option.Ambient.path] = "1"
+        val before = settings.toMap()
+        val preview = tv.readAll()
+        val extra = enabledIdleFeatures(preview).toSet()
+        assertEquals(setOf(Option.Saver, Option.Ambient), extra)
+        tv.configure(id, extra, preview = preview)
+        assertEquals("0", settings[Option.Saver.path])
+        assertEquals("0", settings[Option.Ambient.path])
+        assertTrue(enabledIdleFeatures(tv.readAll()).isEmpty())
+        tv.configure(id, restore = true)
+        assertEquals(before, settings)
     }
 
     @Test
@@ -155,11 +177,51 @@ class Contracts {
     }
 
     @Test
+    fun silkReturnsFromHome() {
+        fun check() = tv.checkDisplay("com.amazon.cloud9", "https://example.org/") {}
+        assertEquals(R.string.running, check())
+        foreground = "com.amazon.tv.launcher/.ui.HomeActivity"
+        assertEquals(R.string.opened, check())
+        assertTrue(actions.single { it.startsWith("am start") }.contains("VIEW -d 'https://example.org/'"))
+        assertEquals(1, actions.count { it == "input keyevent 0" })
+        foreground = "com.amazon.cloud9/.Main"
+        assertEquals(R.string.running, check())
+    }
+
+    @Test
+    fun recoveryRequiresAwakeHomeAndOptIn() {
+        foreground = "com.amazon.tv.launcher/.Home"
+        assertEquals(R.string.paused, tv.checkDisplay("", "") {})
+        power = "Asleep"
+        assertEquals(R.string.paused, tv.checkDisplay("com.amazon.cloud9", "") {})
+        power = "Awake"
+        for (other in listOf("com.example/.Video", "com.amazon.tv.launcher.fake/.Home", "null")) {
+            foreground = other
+            assertEquals(R.string.paused, tv.checkDisplay("com.amazon.cloud9", "") {})
+        }
+        assertFalse(actions.any { it.startsWith("am start") || it.startsWith("input ") })
+        foreground = "com.amazon.tv.launcher/.Home"
+        assertEquals(R.string.opened, tv.checkDisplay("com.amazon.cloud9", "") {})
+        assertTrue(actions.last().contains("android.intent.action.MAIN"))
+    }
+
+    @Test
+    fun recoveryDoesNotInterruptAnAppOpenedDuringResolution() {
+        foreground = "com.amazon.tv.launcher/.Home"
+        afterResolve = { foreground = "com.other/.Player" }
+        assertEquals(R.string.paused, tv.checkDisplay("com.amazon.cloud9", "") {})
+        assertFalse(actions.any { it.startsWith("am start") })
+    }
+
+    @Test
     fun pulseOnlyWhenAwakeWithSilk() {
-        val focus = "mCurrentFocus=Window{a u0 com.amazon.cloud9/.Main}"
-        assertTrue(canPulse("mWakefulness=Awake", focus))
-        assertFalse(canPulse("mWakefulness=Asleep", focus))
-        assertFalse(canPulse("mWakefulness=Awake", "home"))
+        assertEquals(R.string.running, tv.checkDisplay("", "") {})
+        power = "Asleep"
+        assertEquals(R.string.paused, tv.checkDisplay("", "") {})
+        power = "Awake"
+        foreground = "home"
+        assertEquals(R.string.paused, tv.checkDisplay("", "") {})
+        assertEquals(1, actions.count { it == "input keyevent 0" })
     }
 
     @Test

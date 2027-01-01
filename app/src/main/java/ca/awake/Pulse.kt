@@ -53,6 +53,8 @@ class Pulse : Service() {
                 intent.getIntExtra("port", 5555),
                 id = intent.getStringExtra("id")!!,
             )
+        val recoverPackage = intent.getStringExtra("recoverPackage").orEmpty()
+        val store = Store(this)
         val handle = intent.getLongExtra("net", 0)
         val interval = intent.getIntExtra("minutes", 5).coerceIn(1, 30) * 60000L
         worker?.cancel()
@@ -69,18 +71,18 @@ class Pulse : Service() {
                                 current = adb
                                 // A background reconnect must never request fresh authorization.
                                 adb.connect(lan.target(d), Keys.load()) { throw Rejected() }
-                                if (Television(adb, Store(this@Pulse)).identity() != d.id)
+                                val tv = Television(adb, store)
+                                if (tv.identity() != d.id)
                                     throw IdentityError()
                                 ensureActive()
-                                val awake = adb.run("dumpsys power | grep mWakefulness=")
-                                val focus = adb.run("dumpsys window | grep mCurrentFocus")
+                                val page = store.get("${d.id}.url").takeIf(::validUrl).orEmpty()
+                                val result = tv.checkDisplay(recoverPackage, page) { ensureActive() }
                                 failures = 0
-                                if (canPulse(awake, focus)) {
-                                    ensureActive()
-                                    if (adb.run("input keyevent 0").isEmpty()) R.string.running
-                                    else R.string.unsupported
-                                } else R.string.paused
+                                result
                             }
+                        } catch (_: SilkError) {
+                            failures++
+                            R.string.silkerror
                         } catch (_: IdentityError) {
                             break
                         } catch (_: Rejected) {
@@ -93,7 +95,7 @@ class Pulse : Service() {
                     if (failures >= 3) break
                     status.value = result
                     manager.notify(42, notice(result))
-                    delay(if (failures > 0) 20000L else interval)
+                    delay(if (result == R.string.retrying) 20000L else interval)
                 }
                 stopSelf(startId)
             }
@@ -107,7 +109,3 @@ class Pulse : Service() {
         super.onDestroy()
     }
 }
-
-fun canPulse(power: String, focus: String) =
-    power.trim() == "mWakefulness=Awake" &&
-        Regex("""mCurrentFocus=.*\scom\.amazon\.(cloud9|silk)/""").containsMatchIn(focus)

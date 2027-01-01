@@ -108,7 +108,24 @@ class Model(val app: Application) : AndroidViewModel(app) {
         logs = (logs + "$stamp  $line").takeLast(100)
     }
 
+    fun startBridge() {
+        val net = network ?: return
+        if (info?.id != device.id) return
+        app.startForegroundService(
+            Intent(app, Bridge::class.java)
+                .putExtra("ip", device.ip)
+                .putExtra("port", device.port)
+                .putExtra("id", device.id)
+                .putExtra("net", net.network.networkHandle)
+        )
+    }
+
+    fun stopBridge() {
+        app.stopService(Intent(app, Bridge::class.java))
+    }
+
     private fun close() {
+        stopBridge()
         runCatching { client?.close() }
         client = null
         tv = null
@@ -124,6 +141,7 @@ class Model(val app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        stopBridge()
         client?.close()
     }
 
@@ -235,7 +253,7 @@ class Model(val app: Application) : AndroidViewModel(app) {
             message = R.string.opened
         }
 
-    fun pulse(minutes: Int) {
+    fun pulse(minutes: Int, recover: Boolean) {
         val net = network ?: return
         app.startForegroundService(
             Intent(app, Pulse::class.java)
@@ -244,6 +262,7 @@ class Model(val app: Application) : AndroidViewModel(app) {
                 .putExtra("id", device.id)
                 .putExtra("net", net.network.networkHandle)
                 .putExtra("minutes", minutes)
+                .putExtra("recoverPackage", if (recover) info?.silk else null)
         )
     }
 

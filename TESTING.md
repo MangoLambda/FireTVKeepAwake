@@ -10,7 +10,7 @@ Run the UI smoke test on a fresh Android emulator, in English or Canadian French
 python3 tests/emulator.py emulator-5582
 ```
 
-The test server binds only to host loopback. The emulator reaches it through 10.0.2.2. The fixture simulates ADB messages, validates the Android Keystore signature, and holds fake settings in memory. It never forwards commands to a TV. The script drives the installed application with UI Automator, checks that preview leaves the settings unchanged, applies the two values, force-stops and reopens the app, reconnects and restores. Run on a disposable emulator with no prior app data. The fixture does not implement a real Fire OS authorization dialog, vendor power policies or the Silk browser.
+The test server binds only to host loopback. The emulator reaches it through 10.0.2.2. The fixture simulates ADB messages, validates the Android Keystore signature, and holds fake settings in memory. It never forwards commands to a TV. The script drives the installed application with UI Automator, checks that preview leaves the settings unchanged, applies the two timeouts and disables the enabled screensaver, force-stops and reopens the app, reconnects and restores. Run on a disposable emulator with no prior app data. The fixture does not implement a real Fire OS authorization dialog, vendor power policies or the Silk browser.
 
 ## Physical device checklist
 
@@ -18,11 +18,13 @@ Record phone OS, TV model, firmware and observed behavior. These checks require 
 
 - [ ] Discover a TV via Wi-Fi and Ethernet on the same router. Check a manual address when multicast is disabled. Verify that no authorization request appears until selection.
 - [ ] Reject the first request, retry, then approve it. Reconnect with the same key. Compare model, firmware and settings with the TV.
-- [ ] Save the preview and cancel once. Verify no setting changed. Apply only the two primary timeouts. Reconnect and verify again.
+- [ ] Save the preview and cancel once. Verify no setting changed. Check the proposed screensaver and Ambient Experience changes. Deselect both and apply only the two primary timeouts. Reconnect and verify again.
 - [ ] Launch Silk and open a saved local URL. Observe beyond the original idle interval with the phone disconnected. Repeat with debugging disabled and after restarting the TV.
 - [ ] Check a changed DHCP address and an address reassigned to a different TV. Verify that backups follow the original TV.
 - [ ] Test optional settings individually when available. Check actual behavior separately from readback.
 - [ ] Enable experimental continuous mode. Check notification, stop, temporary network loss, focus changes and manual standby. Confirm that it does not disturb normal use. Measure whether inactivity behavior actually changes.
+- [ ] With Still Watching disabled, leave Silk open on the saved page for over four hours. Record any prompt, exit time and foreground app. Repeat with continuous mode active.
+- [ ] With recovery enabled, press Home and leave the TV awake. Verify Silk opens the saved URL on the next check. Repeat without a saved URL. Check that another app, standby, disabling recovery and stopping the service each prevent reopening.
 - [ ] Restore, including deletion of formerly absent values. Compare to the screenshot. Turn off debugging.
 - [ ] Verify both languages, large text, TalkBack, dark mode and GrapheneOS network permission behavior.
 
@@ -48,3 +50,9 @@ All 20 JVM tests passed. Loopback tests exercised a wrong peer ID and a zero che
 The new test replays five streams with synthetic data, including the 4,096 and 3,339 byte package list chunks and two late close messages for the same stream. It reproduced `WRONG_STREAM expectedB=5 peer=0 lastPeer=0` on 1.0.2. All 21 JVM tests passed with the fix, including the check that a mismatched peer still fails.
 
 A host harness using the release client and the authenticated Python fixture also read device information, detected Silk and read all four settings on both the first connection and a reconnect. No settings changed. The test did not exercise the physical TV or the APK UI.
+
+## Patrouille Orford bridge
+
+Run `python3 tests/bridge.py` with loopback port 15555 free. The tests cover cancellation before a client arrives, binary traffic both ways and teardown when the bridge goes away.
+
+For a live check, use a trusted test TV and follow the README enrollment steps. Verify the service cannot be started from the picker. On the connected dashboard compare the bridge address with the selected TV. On the server, check that `ss -lnt` shows 127.0.0.1:15555 only while waiting. Run `adb connect 127.0.0.1:15555`, approve the server fingerprint, and compare `adb -s 127.0.0.1:15555 shell getprop ro.product.model` with the app. Test notification Stop during a connection and dashboard Stop while waiting. Repeat with Wi-Fi disconnected and with an unenrolled key. Each stop should end access. Clear any offline entry with `adb disconnect 127.0.0.1:15555`.

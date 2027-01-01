@@ -1,6 +1,8 @@
 # Fire TV Keep Awake
 
-A local Android remote for reviewing, changing and restoring TV inactivity settings and opening Amazon Silk. English and Canadian French. For Android 8.0 or newer, including phones without Google Play Services.
+See [Silk Display](tv/README.md) for the experimental standalone TV app. It runs separately from the phone remote.
+
+An Android remote for reviewing, changing and restoring TV inactivity settings and opening Amazon Silk. English and Canadian French. For Android 8.0 or newer, including phones without Google Play Services.
 
 [Download the signed APK](https://github.com/MangoLambda/FireTVKeepAwake/releases/latest/download/FireTVKeepAwake-1.0.3.apk) · [Release files and checksum](https://github.com/MangoLambda/FireTVKeepAwake/releases/latest) · [Test plan](TESTING.md)
 
@@ -26,7 +28,7 @@ This in-memory trace records elapsed milliseconds, app and Android API versions,
 
 ## Before making changes
 
-Connecting reads information. Tap **Keep TV Awake** to review the TV name, address, existing values and proposed changes. **Take a screenshot before continuing.** Cancel to leave the settings untouched. For the first experiment, leave both optional switches off.
+Connecting reads information. Tap **Keep TV Awake** to review the TV name, address, existing values and proposed changes. **Take a screenshot before continuing.** Cancel to leave the settings untouched. Keep Awake now preselects the screensaver and Ambient Experience for disabling when they report that they are on. Deselect either under **Also disable** before review to leave it unchanged.
 
 | Android setting | Requested value | Intended effect |
 | --- | --- | --- |
@@ -45,15 +47,32 @@ Keep this app installed and its data intact until you no longer need the backup.
 
 Expand Amazon Silk to launch the resolved activity, paste an HTTP(S) URL or save a preferred page. The app sends the URL to Silk directly. Silk and the website handle their own network traffic. Avoid URLs containing sensitive tokens. Enabling automatic opening also opens the page after a successful configuration.
 
-Try closing the app first and observe the TV beyond its usual idle period. Once satisfied, disable TV debugging. Enable it again to change or restore settings.
+**Prevent the four-hour return to Home.** On the TV, open Settings → Preferences → Data Usage Monitoring and turn off **Still Watching** if available. [Amazon documents this inactivity check](https://www.developer.amazon.com/docs/fire-tv/multimedia-app-requirements) separately from sleep. An unanswered prompt can send an awake TV back to Home. The phone app cannot verify this switch. If using only the TV settings, test past the usual idle period with the phone disconnected and turn off debugging when finished.
 
-Continuous mode is experimental. Explicitly starting it uses a foreground service and a notification with Stop. Every 1, 5 or 10 minutes it checks the network, authenticates without requesting a new prompt, verifies identity, and checks power and focused window. Only if awake and focused on Silk does it send the unassigned Android key code 0. A successful command does not establish that Fire OS counts the event as activity. Android may delay background work. The service retries transient failures, stops after three failures or a network change, and stops on explicit disconnect. It needs the phone nearby with debugging enabled. It never launches Silk or writes settings on its own.
+**Recover if Silk exits.** Save your page under Amazon Silk, then start Continuous Keep Alive. **Reopen Silk on Fire TV Home** defaults to on. When an awake TV shows the Amazon launcher, the next check opens the saved URL or launches Silk without a URL if none is saved. This also applies if someone pressed Home intentionally. Stop the service from the notification before using Home. Other apps and sleeping TVs are left alone. Home can remain visible between checks.
+
+Continuous mode is experimental. Explicitly starting it uses a foreground service and a notification with Stop. Every 1 (default), 5 or 10 minutes it checks the network, authenticates without requesting a new prompt, verifies identity, and checks power and focused window. Only if awake and focused on Silk does it send the unassigned Android key code 0. A successful command does not establish that Fire OS counts the event as activity. Android may delay background work. The service retries transient failures, stops after three failures or a network change, and stops on explicit disconnect. It needs the phone nearby with debugging enabled. It does not write TV settings.
+
+## Patrouille Orford ADB bridge
+
+This optional mode gives the server’s ADB CLI full access to the **currently connected device**. Use only on a trusted LAN with a server you control. Anyone able to use the server’s local ADB daemon can issue commands, including installing packages, reading accessible data and changing settings. There is no web control or command filter. Only one bridge can run on the server at a time.
+
+1. Connect normally in the app. Open **Patrouille Orford ADB bridge** and tap **Copy bridge public key**. This key is separate from the phone’s ADB key.
+2. On first use, SSH to `deploy@patrouilleorford.ca`. Run `tdg-adb-enroll` and paste the entire public key at the prompt. Only enroll a key copied from your own phone.
+3. Tap **Start ADB bridge**, grant notification permission and wait for the listening message. The app uses the selected IP and port. It checks the saved device identity again when the server connects.
+4. In the server shell run `adb connect 127.0.0.1:15555`. Check the server key fingerprint before accepting debugging on the TV. To calculate the legacy fingerprint on the server run `adb pubkey ~/.android/adbkey | cut -d' ' -f1 | base64 -d | md5sum`. Ignore case and colons. If approval takes time, check `adb devices` and reconnect as needed.
+5. Verify with `adb -s 127.0.0.1:15555 shell getprop ro.product.model`. Use that serial for subsequent commands.
+6. Run `adb disconnect 127.0.0.1:15555` and tap **Stop ADB bridge** in the app or notification. Disconnecting in the app or leaving the network also stops the bridge. If you leave the bridge running it can accept another connection. A network or SSH failure may require a manual restart.
+
+The Android service makes an outbound SSH connection on port 22 with a pinned server host key. No router changes are needed. The restricted server command opens only 127.0.0.1:15555, then relays one ADB transport over SSH. The last hop to the TV uses ordinary LAN ADB. Keep the TV address stable. Legacy ADB cannot prove the peer’s identity. To revoke enrollment, stop the service and remove the line ending in `tdg-adb-bridge` from the deploy account’s `~/.ssh/authorized_keys`. Revoke debugging authorizations on the TV separately if needed.
+
+For a fresh server installation, install Android platform-tools, Python 3 and OpenSSH. Install [listen.py](bridge/listen.py) and [enroll.py](bridge/enroll.py) as executable files `~/.local/bin/tdg-adb-listen` and `~/.local/bin/tdg-adb-enroll` under the deploy account. Verify any replacement host key independently before updating [BridgeSsh.kt](app/src/main/java/ca/awake/BridgeSsh.kt). The SSH transport uses JSch 2.28.10 ([licenses](THIRD-PARTY-JSCH.txt)).
 
 ## Security and privacy
 
-Legacy ADB grants broad shell access and does not encrypt traffic or authenticate the TV to the phone. Stored identifiers reduce accidental mix-ups, but a malicious endpoint could lie. Use trusted networks and turn off debugging afterward. No bootloader, firmware, root, factory reset, partition or package installation commands are implemented. No general command entry is provided. Review [Television.kt](app/src/main/java/ca/awake/Television.kt), [Pulse.kt](app/src/main/java/ca/awake/Pulse.kt) and [Adb.kt](app/src/main/java/ca/awake/Adb.kt).
+Legacy ADB grants broad shell access and does not encrypt traffic or authenticate the TV to the phone. Stored identifiers reduce accidental mix-ups, but a malicious endpoint could lie. Use trusted networks and turn off debugging afterward. The local remote provides fixed commands. Enabling the separate bridge gives the server unrestricted ADB commands. Review [Television.kt](app/src/main/java/ca/awake/Television.kt), [Pulse.kt](app/src/main/java/ca/awake/Pulse.kt) and [Adb.kt](app/src/main/java/ca/awake/Adb.kt).
 
-Android Keystore holds the non-exportable ADB signing key. Local private preferences store backups, device records and opted-in URLs. Backup is disabled in the manifest. No analytics, ads or cloud services. Diagnostic copies omit credentials, addresses, unique IDs and URLs but include model and firmware. Review before sharing. No inbound ADB server. Discovery receives temporary multicast responses.
+Android Keystore holds the non-exportable ADB signing key. Local private preferences store backups, device records and opted-in URLs. Backup is disabled in the manifest. No analytics or ads. Only the opt-in bridge forwards ADB traffic to Patrouille Orford. Diagnostic copies omit credentials, addresses, unique IDs and URLs but include model and firmware. Review before sharing. No inbound ADB server. Discovery receives temporary multicast responses.
 
 Internet and network state enable local connections, Wi-Fi multicast supports discovery, and connected-device foreground service and notification permissions support opt-in continuous mode. The project targets API 35. Review [Android local network permissions](https://developer.android.com/privacy-and-security/local-network-permission) before raising the target to API 37.
 

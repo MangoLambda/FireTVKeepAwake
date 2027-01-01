@@ -63,7 +63,7 @@
     <string name="configured">Délais configurés</string>
     <string name="ready">Prêt à configurer</string>
     <string name="awake">Garder le téléviseur allumé</string>
-    <string name="explain">Désactivez la veille et prolongez le délai de l’écran à environ 25 jours. Fire OS peut quand même fermer Silk.</string>
+    <string name="explain">Désactivez la veille et prolongez le délai de l’écran à environ 25 jours. Si l’écran de veille ou l’expérience ambiante est activé, sa désactivation est présélectionnée. Vérifiez les modifications avant de les appliquer.</string>
     <string name="settings">Paramètres du téléviseur</string>
     <string name="sleep">Mise en veille</string>
     <string name="screen">Extinction de l’écran</string>
@@ -100,6 +100,8 @@
     <string name="name">Surnom du téléviseur</string>
     <string name="save">Enregistrer</string>
     <string name="experiment">Expérimental. Nécessite ADB, les notifications et ce téléphone sur le même réseau. Consomme plus de batterie. Envoie une touche sans fonction si le téléviseur est allumé et Silk au premier plan. L’effet est incertain. Aucun changement permanent. La déconnexion arrête le service.</string>
+    <string name="recover">Rouvrir Silk à l’accueil Fire TV</string>
+    <string name="recover_hint">À chaque vérification, rouvrir la page enregistrée ou lancer Silk si aucune page n’est enregistrée. Arrêtez le mode continu pour rester à l’accueil.</string>
     <string name="start">Activer le mode continu</string>
     <string name="notify">Autorisez les notifications pour surveiller et arrêter le mode continu.</string>
     <string name="failed">Échec de la vérification</string>
@@ -109,4 +111,14 @@
     <string name="review">Vérifier les modifications</string>
     <string name="notice">La connexion permet de lire les paramètres. Conservez une capture d’écran de ces valeurs. Continuez pour sauvegarder les valeurs d’origine sur ce téléphone et appliquer les modifications.</string>
     <string name="changed">Les paramètres ont changé depuis l’aperçu. Actualisez-les et vérifiez-les de nouveau.</string>
+    <string name="bridge">Passerelle ADB de Patrouille Orford</string>
+    <string name="bridge_warning">Autoriser patrouilleorford.ca à accéder à %1$s avec tous les droits ADB. Enregistrez la clé publique sur le serveur. Vérifiez l’empreinte du serveur avant d’accepter sur le téléviseur.</string>
+    <string name="bridge_copy">Copier la clé publique de la passerelle</string>
+    <string name="bridge_copied">Clé publique copiée</string>
+    <string name="bridge_start">Démarrer la passerelle ADB</string>
+    <string name="bridge_stop">Arrêter la passerelle ADB</string>
+    <string name="bridge_ready">En attente de adb connect 127.0.0.1:15555</string>
+    <string name="bridge_active">Relais ADB actif. Vérifiez la demande sur le téléviseur.</string>
+    <string name="bridge_failed">Passerelle arrêtée. Vérifiez la clé, le réseau, le port du serveur et le téléviseur.</string>
+    <string name="bridge_permission">Activez les notifications pour garder le bouton Arrêter accessible.</string>
 </resources>

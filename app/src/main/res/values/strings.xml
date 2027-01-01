@@ -63,7 +63,7 @@
     <string name="configured">Timeouts configured</string>
     <string name="ready">Ready to configure</string>
     <string name="awake">Keep TV Awake</string>
-    <string name="explain">Disable sleep and extend screen timeout to about 25 days. Fire OS may still close Silk.</string>
+    <string name="explain">Disable sleep and extend the screen timeout to about 25 days. If the screensaver or Ambient Experience is on, we also select it for disabling. Review the changes before applying.</string>
     <string name="settings">TV settings</string>
     <string name="sleep">Sleep timer</string>
     <string name="screen">Screen timeout</string>
@@ -100,6 +100,8 @@
     <string name="name">TV nickname</string>
     <string name="save">Save</string>
     <string name="experiment">Experimental. Requires ADB, notifications and this phone on the same network. Uses more battery. Sends an unassigned key only while awake with Silk in front. It may have no effect. No persistent changes. Disconnecting stops the service.</string>
+    <string name="recover">Reopen Silk on Fire TV Home</string>
+    <string name="recover_hint">At each check, reopen the saved page or launch Silk if no page is saved. Stop continuous mode to stay on Home.</string>
     <string name="start">Start continuous mode</string>
     <string name="notify">Allow notifications to see and stop continuous mode.</string>
     <string name="failed">Verification failed</string>
@@ -109,4 +111,14 @@
     <string name="review">Review changes</string>
     <string name="notice">Connecting only reads settings. Save a screenshot of these values for recovery. Continue to back up the originals on this phone and apply the changes.</string>
     <string name="changed">Settings have changed since the preview. Refresh and review them again.</string>
+    <string name="bridge">Patrouille Orford ADB bridge</string>
+    <string name="bridge_warning">Grant patrouilleorford.ca full ADB access to %1$s. Enroll the bridge public key on the server first. Approve only the expected server fingerprint on your TV.</string>
+    <string name="bridge_copy">Copy bridge public key</string>
+    <string name="bridge_copied">Public key copied</string>
+    <string name="bridge_start">Start ADB bridge</string>
+    <string name="bridge_stop">Stop ADB bridge</string>
+    <string name="bridge_ready">Waiting for adb connect 127.0.0.1:15555</string>
+    <string name="bridge_active">Relaying ADB traffic. Check the TV for approval.</string>
+    <string name="bridge_failed">Bridge stopped. Check key enrollment, network, server port and TV connection.</string>
+    <string name="bridge_permission">Enable notifications to keep the Stop control available.</string>
 </resources>

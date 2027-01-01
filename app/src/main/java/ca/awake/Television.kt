@@ -24,6 +24,9 @@ fun String.number() = matches(Regex("-?[0-9]{1,18}"))
 fun Option.supports(value: String) =
     if (optional) value == "0" || value == "1" else value.number() || value == ABSENT
 
+fun enabledIdleFeatures(values: Map<Option, String>) =
+    Option.entries.filter { it.optional && values[it] == "1" }
+
 interface Journal {
     fun originals(id: String): Map<Option, String>
 
@@ -185,7 +188,28 @@ class Television(
         }
     }
 
-    fun open(pkg: String, url: String = "") {
+    private fun awake() = shell.run("dumpsys power | grep mWakefulness=") == "mWakefulness=Awake"
+
+    private fun focus() = shell.run("dumpsys window | grep mCurrentFocus")
+
+    fun checkDisplay(recoverPackage: String, page: String, checkActive: () -> Unit): Int {
+        if (!awake()) return R.string.paused
+        val window = focus()
+        if (recoverPackage.isNotEmpty() && fireHome.matches(window)) {
+            // Resolving Silk can take time. Recheck before interrupting a newly opened app.
+            val opened = open(recoverPackage, page) {
+                checkActive()
+                awake() && focus() == window
+            }
+            return if (opened) R.string.opened else R.string.paused
+        }
+        if (!silkWindow.matches(window)) return R.string.paused
+        checkActive()
+        return if (shell.run("input keyevent 0").isEmpty()) R.string.running
+        else R.string.unsupported
+    }
+
+    fun open(pkg: String, url: String = "", mayStart: () -> Boolean = { true }): Boolean {
         if (pkg !in listOf("com.amazon.cloud9", "com.amazon.silk")) throw SilkError()
         require(url.isEmpty() || validUrl(url))
         val intents =
@@ -203,12 +227,16 @@ class Television(
                         it.startsWith("$pkg/") &&
                             it.substringAfter('/').matches(Regex("[a-zA-Z0-9_.$]+"))
                     } ?: continue
+            if (!mayStart()) return false
             val output = shell.run("am start -W -n ${quote(activity)} $intent")
             if (output.contains("Status: ok", true) && !output.contains("Error:")) {
                 log("Silk → OK")
-                return
+                return true
             }
         }
         throw SilkError()
     }
 }
+
+private val fireHome = Regex("""mCurrentFocus=Window\{[^}]*\scom\.amazon\.tv\.launcher/[^}]+\}""")
+private val silkWindow = Regex("""mCurrentFocus=Window\{[^}]*\scom\.amazon\.(cloud9|silk)/[^}]+\}""")
